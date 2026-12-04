@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+outputs/*
+!outputs/.gitkeep
+
+# large originals
+samples/*.dng
+samples/*.cr2
+samples/*.nef
+samples/*.arw

@@ -6,8 +6,6 @@ __pycache__/
 outputs/*
 !outputs/.gitkeep
 
-# large originals
-samples/*.dng
-samples/*.cr2
-samples/*.nef
-samples/*.arw
+# originals: RAW, JPEG, HEIC, any case
+samples/*
+!samples/.gitkeep

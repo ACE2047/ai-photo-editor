@@ -67,7 +67,51 @@ def _load_raw(path):
             output_color=rawpy.ColorSpace.sRGB,
         )
     linear = rgb16.astype(np.float32) / 65535.0
-    return LoadedImage(linear=linear, profile="linear", source="raw", meta={})
+    return LoadedImage(
+        linear=linear, profile="linear", source="raw", meta=_read_raw_exif(path)
+    )
+
+
+def _first(tag):
+    """First value of an exifread tag, or None."""
+    try:
+        return tag.values[0]
+    except Exception:
+        return None
+
+
+def _ratio(v):
+    try:
+        return float(v.num) / float(v.den)
+    except Exception:
+        return _num(v)
+
+
+def _read_raw_exif(path):
+    """Read EXIF from a RAW file. rawpy does not expose it and Pillow cannot open ARW.
+
+    Returns the same keys as _read_exif. Returns {} if exifread is missing or fails.
+    """
+    try:
+        import exifread
+
+        with open(path, "rb") as f:
+            tags = exifread.process_file(f, details=False)
+    except Exception:
+        return {}
+
+    wb = _first(tags.get("EXIF WhiteBalance"))
+    meta = {
+        "make": str(tags["Image Make"]) if "Image Make" in tags else None,
+        "model": str(tags["Image Model"]) if "Image Model" in tags else None,
+        "iso": _first(tags.get("EXIF ISOSpeedRatings")),
+        "shutter_s": _ratio(_first(tags.get("EXIF ExposureTime"))),
+        "aperture": _ratio(_first(tags.get("EXIF FNumber"))),
+        "exposure_program": _first(tags.get("EXIF ExposureProgram")),
+        "exposure_mode": _first(tags.get("EXIF ExposureMode")),
+        "wb_mode": {0: "auto", 1: "manual"}.get(wb, "unknown"),
+    }
+    return {k: v for k, v in meta.items() if v is not None}
 
 
 def _icc_name(icc):

@@ -29,13 +29,20 @@ Personal Python tool to learn photo editing and learn Claude on images. Runs on 
 
 ## State
 
-Done: `color.py`, `load.py` (sRGB, P3, linear, RAW via rawpy), `adjust.py` (four adjustments, gray-world auto WB, analyze report), `edit.py` (CLI with side-by-side output). Tested on synthetic JPEGs only.
+Done: `color.py`, `load.py` (sRGB, P3, linear, RAW via rawpy, RAW EXIF via exifread), `adjust.py` (four adjustments, gray-world auto WB, analyze report), `edit.py` (CLI with side-by-side output).
 
-Not tested: real RAW files (Sony ARW, Canon CR3). Run one first and fix what breaks. CR3 support depends on the rawpy version.
+Tested: synthetic JPEGs, one iPhone JPEG (EXIF and P3 had been stripped, so those paths are unverified on a phone file), and a Sony a1 ARW (50 MP, loads in about 24 s, manual exposure and settings read correctly).
+
+Not tested: Canon CR3 (depends on the rawpy version), iPhone JPEG with intact EXIF and Display P3, log footage.
+
+Known issues:
+- Contrast uses a pivot stretch. At +14 on the iPhone photo it crushed shadows from 0% to 1.2%. Replace with an S-curve.
+- The report uses one median level. On frames where one area dominates (a sidewalk, a night sky) it says little about the subject. Add a subject-weighted or percentile measure.
+- Pillow cannot open ARW. RAW EXIF comes from exifread. Sony flags exposure program and mode; white balance mode is separate (the a1 sample was manual exposure with auto white balance).
 
 ## Next
 
-1. Test with real RAW and iPhone JPEGs. Replace the contrast pivot with an S-curve if the slider feels harsh.
+1. Replace the contrast pivot with an S-curve. Then test on the iPhone JPEG and the Sony ARW.
 2. Histogram matching against a folder of reference photos (style matching, free, `skimage.exposure.match_histograms`).
 3. Log curves: Sony and Canon first.
 4. Style library: one small JSON per style (name, description, measured numbers). Sources: hand-picked folders, free .xmp presets and .cube LUTs, openly licensed photos. No scraping of image search or social sites. Keep measurements, not images.

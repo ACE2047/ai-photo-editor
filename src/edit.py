@@ -67,7 +67,7 @@ def main(argv=None):
 
     print(f"Source: {loaded.source}, input profile: {loaded.profile}, shot mode: {mode}")
     if loaded.meta:
-        shown = {k: v for k, v in loaded.meta.items() if k in ("iso", "shutter_s", "aperture", "wb_mode")}
+        shown = {k: v for k, v in loaded.meta.items() if k in ("model", "iso", "shutter_s", "aperture", "wb_mode")}
         if shown:
             print("Camera settings:", shown)
     print_report("Before", analyze(loaded.linear))

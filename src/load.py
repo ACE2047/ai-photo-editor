@@ -1,0 +1,147 @@
+"""Load a photo and return linear light in one working space.
+
+Camera RAW goes through rawpy. Everything else goes through Pillow.
+The rest of the pipeline never needs to know which one it was.
+
+Input profiles live in PROFILES. Each entry turns display-encoded values
+into linear sRGB. Log curves (S-Log3, C-Log3, and so on) get added here later.
+"""
+import io
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from color import P3_TO_SRGB, apply_matrix, srgb_decode
+
+RAW_EXTS = {
+    ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw",
+}
+
+
+def _decode_srgb(a):
+    return srgb_decode(a)
+
+
+def _decode_p3(a):
+    return apply_matrix(srgb_decode(a), P3_TO_SRGB)
+
+
+def _decode_linear(a):
+    return a.astype(np.float32)
+
+
+PROFILES = {
+    "srgb": _decode_srgb,
+    "p3": _decode_p3,
+    "linear": _decode_linear,
+}
+
+
+@dataclass
+class LoadedImage:
+    linear: np.ndarray
+    profile: str
+    source: str  # "raw" or "pillow"
+    meta: dict = field(default_factory=dict)
+
+
+def load_image(path, profile=None):
+    """Return a LoadedImage. `profile` overrides detection for non-RAW files."""
+    path = Path(path)
+    if path.suffix.lower() in RAW_EXTS:
+        return _load_raw(path)
+    return _load_pillow(path, profile)
+
+
+def _load_raw(path):
+    import rawpy
+
+    with rawpy.imread(str(path)) as raw:
+        rgb16 = raw.postprocess(
+            use_camera_wb=True,
+            no_auto_bright=True,
+            gamma=(1, 1),
+            output_bps=16,
+            output_color=rawpy.ColorSpace.sRGB,
+        )
+    linear = rgb16.astype(np.float32) / 65535.0
+    return LoadedImage(linear=linear, profile="linear", source="raw", meta={})
+
+
+def _icc_name(icc):
+    if not icc:
+        return ""
+    try:
+        from PIL import ImageCms
+
+        name = ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(icc)))
+        return (name or "").strip()
+    except Exception:
+        # Fall back to a raw byte search, ASCII and UTF-16.
+        for enc in ("ascii", "utf-16-be"):
+            if "Display P3".encode(enc) in icc:
+                return "Display P3"
+        return ""
+
+
+def _load_pillow(path, profile):
+    img = Image.open(path)
+    icc = img.info.get("icc_profile")
+    meta = _read_exif(img)
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    arr = np.asarray(img, dtype=np.float32) / 255.0
+
+    detected = "p3" if "p3" in _icc_name(icc).lower() else "srgb"
+    name = (profile or detected).lower()
+    if name not in PROFILES:
+        raise ValueError(f"Unknown input profile '{name}'. Known: {sorted(PROFILES)}")
+    return LoadedImage(
+        linear=PROFILES[name](arr), profile=name, source="pillow", meta=meta
+    )
+
+
+def _num(v):
+    try:
+        return float(v)
+    except Exception:
+        return None
+
+
+def _read_exif(img):
+    """Pull the fields that matter for manual versus auto."""
+    try:
+        exif = img.getexif()
+        sub = exif.get_ifd(0x8769)  # Exif sub-IFD
+    except Exception:
+        return {}
+
+    program = sub.get(0x8822)  # ExposureProgram, 1 = manual
+    exp_mode = sub.get(0xA402)  # ExposureMode, 0 auto, 1 manual
+    wb = sub.get(0xA403)  # WhiteBalance, 0 auto, 1 manual
+
+    meta = {
+        "make": exif.get(0x010F),
+        "model": exif.get(0x0110),
+        "iso": sub.get(0x8827),
+        "shutter_s": _num(sub.get(0x829A)),
+        "aperture": _num(sub.get(0x829D)),
+        "exposure_program": program,
+        "exposure_mode": exp_mode,
+        "wb_mode": {0: "auto", 1: "manual"}.get(wb, "unknown"),
+    }
+    return {k: v for k, v in meta.items() if v is not None}
+
+
+def resolve_mode(meta, override=None):
+    """Return 'manual', 'auto', or 'unknown'. The override wins."""
+    if override in ("manual", "auto"):
+        return override
+    program = meta.get("exposure_program")
+    exp_mode = meta.get("exposure_mode")
+    if program == 1 or exp_mode == 1:
+        return "manual"
+    if program is None and exp_mode is None:
+        return "unknown"
+    return "auto"

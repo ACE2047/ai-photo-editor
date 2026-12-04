@@ -1,4 +1,3 @@
 rawpy
 Pillow
 numpy
-anthropic

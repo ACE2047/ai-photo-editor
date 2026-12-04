@@ -41,3 +41,17 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+## Usage
+
+```bash
+python src/edit.py photo.jpg --exposure 0.5 --contrast 10 --saturation -5
+python src/edit.py photo.ARW --wb-temp 8
+python src/edit.py photo.jpg --input-profile p3
+```
+
+Slider ranges: white balance temp and tint, contrast, and saturation run -100 to 100. Exposure is in stops. Output goes to `outputs/` as `<name>_edit.jpg` and `<name>_compare.jpg` (original and edit side by side).
+
+The script reads EXIF to tell manual from auto shooting. Manual shots get a report only, no auto-fixes. Use `--mode manual` or `--mode auto` to override, and `--auto-wb` to opt in to gray-world white balance.
+
+Input profiles so far: `srgb`, `p3`, `linear`. Camera RAW is decoded to linear by rawpy. Log curves come next.

@@ -15,8 +15,21 @@ from PIL import Image, ImageOps
 
 from color import P3_TO_SRGB, apply_matrix, srgb_decode
 
+# Every RAW extension on the list I use. rawpy (LibRaw) gets a try at each one.
+# Only .arw is tested so far. Others fail with a clear message if LibRaw cannot read them.
 RAW_EXTS = {
-    ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw",
+    ".dng", ".ari", ".cr2", ".cr3", ".crw", ".cs1", ".bay", ".eip", ".erf", ".cxi",
+    ".raf", ".gpr", ".3fr", ".fff", ".kc2", ".dcr", ".k25", ".kdc", ".mos", ".rwl",
+    ".mfw", ".mef", ".mdc", ".mrw", ".nef", ".nrw", ".orf", ".rw2", ".pef", ".iiq",
+    ".raw", ".rwz", ".j6i", ".srw", ".x3f", ".arw", ".sr2", ".srf",
+}
+
+# Not images, or containers LibRaw is not known to read. Fail early with a plain message.
+NOT_DECODABLE = {
+    ".nksc": "a Nikon Capture NX-D sidecar file, not an image. Point at the NEF or NRW instead.",
+    ".rwz": "a Rawzor compressed file. Decompress it with Rawzor first.",
+    ".eip": "an Enhanced Image Package. rawpy is not known to read it. Export a DNG first.",
+    ".ari": "ARRIRAW. rawpy is not known to read it. Convert with ARRI's tools first.",
 }
 
 
@@ -50,7 +63,10 @@ class LoadedImage:
 def load_image(path, profile=None):
     """Return a LoadedImage. `profile` overrides detection for non-RAW files."""
     path = Path(path)
-    if path.suffix.lower() in RAW_EXTS:
+    ext = path.suffix.lower()
+    if ext in NOT_DECODABLE:
+        raise ValueError(f"{path.name} is {NOT_DECODABLE[ext]}")
+    if ext in RAW_EXTS:
         return _load_raw(path)
     return _load_pillow(path, profile)
 
@@ -58,14 +74,21 @@ def load_image(path, profile=None):
 def _load_raw(path):
     import rawpy
 
-    with rawpy.imread(str(path)) as raw:
-        rgb16 = raw.postprocess(
-            use_camera_wb=True,
-            no_auto_bright=True,
-            gamma=(1, 1),
-            output_bps=16,
-            output_color=rawpy.ColorSpace.sRGB,
-        )
+    try:
+        with rawpy.imread(str(path)) as raw:
+            rgb16 = raw.postprocess(
+                use_camera_wb=True,
+                no_auto_bright=True,
+                gamma=(1, 1),
+                output_bps=16,
+                output_color=rawpy.ColorSpace.sRGB,
+            )
+    except rawpy.LibRawError as err:
+        raise ValueError(
+            f"rawpy could not decode {path.name} ({type(err).__name__}). "
+            "The format or this camera may be unsupported by your rawpy version. "
+            "Try `pip install --upgrade rawpy`, or export a DNG from the camera maker's software."
+        ) from err
     linear = rgb16.astype(np.float32) / 65535.0
     return LoadedImage(
         linear=linear, profile="linear", source="raw", meta=_read_raw_exif(path)

@@ -9,3 +9,4 @@ outputs/*
 # originals: RAW, JPEG, HEIC, any case
 samples/*
 !samples/.gitkeep
+!samples/README.md

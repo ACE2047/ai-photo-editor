@@ -31,7 +31,11 @@ Personal Python tool to learn photo editing and learn Claude on images. Runs on 
 
 Done: `color.py`, `load.py` (sRGB, P3, linear, RAW via rawpy, RAW EXIF via exifread), `adjust.py` (four adjustments, gray-world auto WB, analyze report), `edit.py` (CLI with side-by-side output).
 
+Test files live in `samples/`: `IMG_7914.jpg` (iPhone original, has GPS) and `Sony-a1-raw-00012.arw` (personal use only). Both are git-ignored. Never push either. See `samples/README.md`.
+
 Tested: synthetic JPEGs, one iPhone JPEG (EXIF and P3 had been stripped, so those paths are unverified on a phone file), and a Sony a1 ARW (50 MP, loads in about 24 s, manual exposure and settings read correctly).
+
+RAW extension list (from me) is in `RAW_EXTS` in `src/load.py`. rawpy tries each. `NOT_DECODABLE` rejects NKSC, RWZ, EIP, ARI with a plain message. Only ARW is verified. Every other extension is unverified until a real file runs.
 
 Not tested: Canon CR3 (depends on the rawpy version), iPhone JPEG with intact EXIF and Display P3, log footage.
 

@@ -20,6 +20,14 @@ Four pieces, built one at a time. Each works alone.
 
 Everything runs on a MacBook. iPhone photos arrive by AirDrop.
 
+## RAW extensions accepted
+
+DNG (including Apple ProRAW), CR2, CR3, CRW, NEF, NRW, ARW, SR2, SRF, RAF, ORF, RW2, PEF, SRW, RWL, 3FR, FFF, IIQ, MEF, MRW, MDC, DCR, KDC, K25, KC2, ERF, MOS, MFW, X3F, GPR, CS1, BAY, J6I, CXI, RAW.
+
+The loader hands each one to rawpy. If rawpy cannot decode a file, the script stops with a plain message. These are rejected up front: NKSC (a sidecar, not an image), RWZ (decompress first), EIP and ARI (not known to work with rawpy).
+
+Tested so far: ARW (Sony a1). Everything else is unverified until a real file runs.
+
 ## Layout
 
 ```text

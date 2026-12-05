@@ -6,6 +6,7 @@ Example:
 Outputs go to outputs/ by default. The original is never touched.
 """
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -62,7 +63,10 @@ def main(argv=None):
     edit_path = out_dir / f"{src.stem}_edit.jpg"
     compare_path = out_dir / f"{src.stem}_compare.jpg"
 
-    loaded = load_image(src, args.input_profile)
+    try:
+        loaded = load_image(src, args.input_profile)
+    except ValueError as err:
+        sys.exit(f"Error: {err}")
     mode = resolve_mode(loaded.meta, args.mode)
 
     print(f"Source: {loaded.source}, input profile: {loaded.profile}, shot mode: {mode}")
